@@ -131,10 +131,13 @@ const buildMessage = () => {
 const copyText = (text) => {
   const area = document.createElement("textarea");
   area.value = text;
-  area.setAttribute("readonly", "");
   area.style.position = "fixed";
   area.style.top = "0";
+  area.style.left = "0";
+  area.style.width = "1px";
+  area.style.height = "1px";
   area.style.opacity = "0";
+  area.style.fontSize = "16px";
   document.body.appendChild(area);
   area.focus({ preventScroll: true });
   area.select();
@@ -147,10 +150,25 @@ const copyText = (text) => {
   return navigator.clipboard.writeText(text).then(() => true, () => false);
 };
 
-const showCopyResult = (ok) => {
+const selectPreview = () => {
+  const range = document.createRange();
+  range.selectNodeContents(preview);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+};
+
+const showStatus = (ok, opened) => {
   statusEl.textContent = ok
-    ? "Your details are copied. Paste them into the Messenger chat with Pawlish and press send."
-    : "Copy the details below, then paste them into the Messenger chat with Pawlish and press send.";
+    ? (opened
+      ? "Copied! Messenger is opening. Paste your details into the chat and press send."
+      : "Copied! Tap Open Messenger, paste into the chat, and press send.")
+    : "We couldn\u2019t copy automatically. The details below are selected: copy them (Ctrl+C, or press and hold on a phone), then paste them into Messenger.";
+  if (!ok) selectPreview();
+};
+
+const copyAndReport = () => {
+  copyText(preview.textContent).then((ok) => showStatus(ok, false));
 };
 
 form.addEventListener("submit", (e) => {
@@ -159,22 +177,21 @@ form.addEventListener("submit", (e) => {
     form.reportValidity();
     return;
   }
-  const message = buildMessage();
-  preview.textContent = message;
+  preview.textContent = buildMessage();
   form.hidden = true;
   sent.hidden = false;
-  copyText(message).then(showCopyResult);
-  window.open(MESSENGER_URL, "_blank", "noopener");
+  const copying = copyText(preview.textContent);
+  const tab = window.open(MESSENGER_URL, "_blank");
+  if (tab) tab.opener = null;
+  copying.then((ok) => showStatus(ok, Boolean(tab)));
   sent.scrollIntoView({ behavior: "smooth", block: "center" });
 });
 
 document.getElementById("open-messenger").addEventListener("click", () => {
-  copyText(preview.textContent).then(showCopyResult);
+  copyText(preview.textContent);
 });
 
-document.getElementById("copy-again").addEventListener("click", () => {
-  copyText(preview.textContent).then(showCopyResult);
-});
+document.getElementById("copy-again").addEventListener("click", copyAndReport);
 
 document.getElementById("edit-booking").addEventListener("click", () => {
   sent.hidden = true;
@@ -186,7 +203,7 @@ document.getElementById("year").textContent = new Date().getFullYear();
 // Hero quick nav
 const sectionSelect = document.getElementById("section-select");
 
-sectionSelect.addEventListener("change", () => {
+if (sectionSelect) sectionSelect.addEventListener("change", () => {
   const sectionId = sectionSelect.value;
 
   if (!sectionId) return;
