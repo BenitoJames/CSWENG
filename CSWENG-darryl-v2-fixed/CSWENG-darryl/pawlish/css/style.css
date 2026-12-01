@@ -30,7 +30,12 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
-html { scroll-behavior: smooth; }
+html {
+  scroll-behavior: smooth;
+  /* Keep the scrollbar's space even when the mobile menu locks scrolling,
+     so the page doesn't shift sideways when the menu opens or closes */
+  scrollbar-gutter: stable;
+}
 
 body {
   font-family: var(--sans);
@@ -190,9 +195,23 @@ em { font-style: italic; color: var(--rose); }
 
 .topbar.scrolled {
   background: rgba(255, 240, 247, 0.92);
+  box-shadow: 0 1px 0 var(--line);
+}
+
+/* The frosted blur lives on its own layer, not on .topbar itself. A blur on
+   .topbar would trap the full-screen mobile menu (a fixed child) inside the
+   header's 70px, which showed up after scrolling and while the menu faded out. */
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.topbar.scrolled::before {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 1px 0 var(--line);
 }
 
 .topbar .wrap {
@@ -589,7 +608,8 @@ em { font-style: italic; color: var(--rose); }
 }
 
 .menu-tab {
-  padding: 12px 26px;
+  min-height: 44px; /* comfortable tap target */
+  padding: 13px 26px;
   font-family: var(--sans);
   font-size: 0.72rem;
   font-weight: 400;
@@ -610,6 +630,23 @@ em { font-style: italic; color: var(--rose); }
   border-color: var(--rose);
   color: var(--white);
   box-shadow: 0 10px 24px -8px rgba(224, 33, 138, 0.65);
+}
+
+@media (max-width: 600px) {
+  /* Four tabs as an even 2 x 2 grid instead of a 2-1-1 wrap */
+  .menu-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    max-width: 420px;
+    margin-inline: auto;
+  }
+
+  .menu-tab {
+    padding: 13px 8px;
+    letter-spacing: 0.14em;
+    text-align: center;
+  }
 }
 
 .menu-panel { max-width: 860px; margin: 0 auto; }
@@ -1122,6 +1159,154 @@ em { font-style: italic; color: var(--rose); }
 
 .field textarea { resize: vertical; min-height: 90px; }
 
+/* ---------- Day and time pickers ---------- */
+.picker { position: relative; }
+
+.field .picker-input {
+  cursor: pointer;
+  caret-color: transparent;
+  padding-right: 28px;
+  background-repeat: no-repeat;
+  background-position: right 2px center;
+}
+
+.field .picker-input-date {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23e0218a' stroke-width='1.6'%3E%3Crect x='3.5' y='5' width='17' height='15' rx='2'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E");
+}
+
+.field .picker-input-time {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23e0218a' stroke-width='1.6'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E");
+}
+
+.picker-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  width: 100%;
+  min-width: 260px;
+  max-width: 340px;
+  padding: 16px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 24px 48px -20px rgba(67, 10, 41, 0.35);
+}
+
+.picker-pop[hidden] { display: none; }
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.cal-title {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+
+.cal-nav {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--rose);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s var(--ease);
+}
+
+.cal-nav:hover:not(:disabled) { background: var(--ivory); }
+.cal-nav:disabled { opacity: 0.25; cursor: default; }
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.cal-dow {
+  padding: 4px 0 6px;
+  text-align: center;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.cal-day {
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font: inherit;
+  font-size: 0.92rem;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.cal-day:hover:not(:disabled):not(.is-selected) { background: var(--blush); }
+.cal-day.is-today { box-shadow: inset 0 0 0 1px var(--rose); }
+.cal-day.is-selected { background: var(--rose); color: var(--white); box-shadow: none; }
+.cal-day:disabled { color: rgba(67, 10, 41, 0.22); cursor: not-allowed; }
+.cal-day.is-closed:disabled { text-decoration: line-through; }
+
+.cal-day:focus-visible,
+.cal-nav:focus-visible,
+.time-slot:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 2px;
+}
+
+.time-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.time-slot {
+  padding: 10px 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), color 0.2s var(--ease), background 0.2s var(--ease);
+}
+
+.time-slot:hover:not(:disabled):not(.is-selected) { border-color: var(--rose); color: var(--rose); }
+.time-slot.is-selected { background: var(--rose); border-color: var(--rose); color: var(--white); }
+.time-slot.is-selected:hover,
+.cal-day.is-selected:hover { background: var(--rose-deep); border-color: var(--rose-deep); }
+.time-slot:disabled { opacity: 0.35; text-decoration: line-through; cursor: not-allowed; }
+
+.picker-note {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 600px) {
+  /* Fields are narrow inside the card on phones: let the picker use the card's padding */
+  .picker-pop {
+    left: -32px;
+    width: calc(100% + 64px);
+    min-width: 0;
+    padding: 14px 12px;
+  }
+}
+
 .field input:focus,
 .field select:focus,
 .field textarea:focus {
@@ -1534,10 +1719,18 @@ em { font-style: italic; color: var(--rose); }
 }
 
 .product-grid {
+  --product-gap: clamp(18px, 3vw, 30px);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(18px, 3vw, 30px);
+  gap: var(--product-gap);
   margin-top: 42px;
+}
+
+/* A card alone in its row: span the row and sit in the middle at one column's width */
+.product-card-solo {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc((100% - var(--product-gap)) / 2);
 }
 
 .product-card {
@@ -1655,6 +1848,7 @@ em { font-style: italic; color: var(--rose); }
 @media (max-width: 560px) {
   .product-grid { grid-template-columns: 1fr; }
   .product-card-wide { grid-column: auto; padding: 16px; }
+  .product-card-solo { grid-column: auto; width: auto; }
   .shampoo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .product-info { padding: 18px; }
 }

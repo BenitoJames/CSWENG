@@ -136,8 +136,189 @@ const sent = document.getElementById("booking-sent");
 const statusEl = document.getElementById("booking-status");
 const preview = document.getElementById("booking-preview");
 const phoneInput = document.getElementById("phone");
+// ---------- Day and time pickers ----------
+// The visible boxes (#date-display, #time-display) open themed pickers; the
+// hidden #date / #time inputs hold the values that go into the message.
 const dateInput = document.getElementById("date");
-dateInput.min = new Date().toISOString().split("T")[0];
+const dateDisplay = document.getElementById("date-display");
+const datePop = document.getElementById("date-picker");
+const timeInput = document.getElementById("time");
+const timeDisplay = document.getElementById("time-display");
+const timePop = document.getElementById("time-picker");
+
+// Opening hours: closed on Mondays; appointment start times every 30 minutes
+const CLOSED_DAY = 1; // 0 = Sunday, 1 = Monday
+const FIRST_SLOT = 9 * 60;       // 9:00 AM, in minutes after midnight
+const LAST_SLOT = 17 * 60 + 30;  // 5:30 PM, the last start time before closing
+const SLOT_STEP = 30;
+
+// Use the visitor's local date: toISOString() is UTC, which is still
+// "yesterday" in the Philippines until 8 AM
+const localISODate = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parseISODate = (value) => {
+  const [y, m, d] = value.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+const startOfToday = () => {
+  const t = new Date();
+  t.setHours(0, 0, 0, 0);
+  return t;
+};
+const slotValue = (mins) => `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+
+let viewMonth = null; // first day of the month the calendar is showing
+
+const pickers = [
+  // Reopening starts from the chosen day's month (or this month), not wherever it was left
+  { display: dateDisplay, pop: datePop, render: () => { viewMonth = null; renderCalendar(); } },
+  { display: timeDisplay, pop: timePop, render: () => renderTimes() }
+];
+
+const closePickers = () => {
+  pickers.forEach(({ display, pop }) => {
+    pop.hidden = true;
+    display.setAttribute("aria-expanded", "false");
+  });
+};
+
+const openPicker = (picker, byKeyboard) => {
+  closePickers();
+  picker.render();
+  picker.pop.hidden = false;
+  picker.display.setAttribute("aria-expanded", "true");
+  if (byKeyboard) {
+    const target = picker.pop.querySelector(".is-selected:not(:disabled)") ||
+      picker.pop.querySelector(".cal-day:not(:disabled), .time-slot:not(:disabled)");
+    if (target) target.focus();
+  }
+};
+
+const renderCalendar = () => {
+  const today = startOfToday();
+  const selected = dateInput.value ? parseISODate(dateInput.value) : null;
+  if (!viewMonth) {
+    const base = selected || today;
+    viewMonth = new Date(base.getFullYear(), base.getMonth(), 1);
+  }
+  const year = viewMonth.getFullYear();
+  const month = viewMonth.getMonth();
+  const atThisMonth = year === today.getFullYear() && month === today.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  let cells = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+    .map((d) => `<span class="cal-dow" aria-hidden="true">${d}</span>`).join("");
+  cells += "<span></span>".repeat(viewMonth.getDay());
+  for (let day = 1; day <= daysInMonth; day++) {
+    const date = new Date(year, month, day);
+    const iso = localISODate(date);
+    const closed = date.getDay() === CLOSED_DAY;
+    const past = date < today;
+    const classes = ["cal-day",
+      closed ? "is-closed" : "",
+      iso === localISODate(today) ? "is-today" : "",
+      selected && iso === dateInput.value ? "is-selected" : ""].filter(Boolean).join(" ");
+    const label = formatDay(iso) + (closed ? ", closed" : "");
+    cells += `<button type="button" class="${classes}" data-date="${iso}" aria-label="${label}"${closed || past ? " disabled" : ""}>${day}</button>`;
+  }
+
+  datePop.innerHTML = `
+    <div class="cal-head">
+      <button type="button" class="cal-nav" data-step="-1" aria-label="Previous month"${atThisMonth ? " disabled" : ""}>&#8249;</button>
+      <span class="cal-title">${viewMonth.toLocaleDateString("en-PH", { month: "long", year: "numeric" })}</span>
+      <button type="button" class="cal-nav" data-step="1" aria-label="Next month">&#8250;</button>
+    </div>
+    <div class="cal-grid">${cells}</div>
+    <p class="picker-note">Open Tuesday to Sunday. Closed on Mondays.</p>`;
+};
+
+const renderTimes = () => {
+  const now = new Date();
+  const isToday = dateInput.value === localISODate(now);
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  let slots = "";
+  let available = 0;
+  for (let mins = FIRST_SLOT; mins <= LAST_SLOT; mins += SLOT_STEP) {
+    const value = slotValue(mins);
+    const gone = isToday && mins <= nowMins;
+    if (!gone) available++;
+    const classes = "time-slot" + (value === timeInput.value ? " is-selected" : "");
+    slots += `<button type="button" class="${classes}" data-time="${value}"${gone ? " disabled" : ""}>${formatTime(value)}</button>`;
+  }
+  const note = !dateInput.value
+    ? "Times shown are for any open day."
+    : available
+      ? `Times for ${formatDay(dateInput.value)}.`
+      : "No more times today. Please choose another day.";
+  timePop.innerHTML = `<div class="time-grid">${slots}</div><p class="picker-note">${note}</p>`;
+};
+
+const chooseDate = (iso) => {
+  dateInput.value = iso;
+  // Short form fits the narrow box on desktop; the message still uses the full date
+  dateDisplay.value = parseISODate(iso).toLocaleDateString("en-PH", {
+    weekday: "short", month: "short", day: "numeric", year: "numeric"
+  });
+  // A time chosen earlier may have already passed if the new day is today
+  if (timeInput.value && iso === localISODate(new Date())) {
+    const [h, m] = timeInput.value.split(":").map(Number);
+    const now = new Date();
+    if (h * 60 + m <= now.getHours() * 60 + now.getMinutes()) {
+      timeInput.value = "";
+      timeDisplay.value = "";
+    }
+  }
+  closePickers();
+  dateDisplay.focus();
+};
+
+const chooseTime = (value) => {
+  timeInput.value = value;
+  timeDisplay.value = formatTime(value);
+  closePickers();
+  timeDisplay.focus();
+};
+
+datePop.addEventListener("click", (e) => {
+  const nav = e.target.closest(".cal-nav");
+  if (nav && !nav.disabled) {
+    viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + Number(nav.dataset.step), 1);
+    renderCalendar();
+    return;
+  }
+  const day = e.target.closest(".cal-day");
+  if (day && !day.disabled) chooseDate(day.dataset.date);
+});
+
+timePop.addEventListener("click", (e) => {
+  const slot = e.target.closest(".time-slot");
+  if (slot && !slot.disabled) chooseTime(slot.dataset.time);
+});
+
+pickers.forEach((picker) => {
+  const { display, pop } = picker;
+  display.addEventListener("click", () => {
+    if (pop.hidden) openPicker(picker, false);
+  });
+  // The boxes are filled only by the pickers, never by typing
+  display.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") return;
+    if (e.key === "Escape") { closePickers(); return; }
+    e.preventDefault();
+    if (["Enter", " ", "ArrowDown"].includes(e.key)) openPicker(picker, true);
+  });
+  ["paste", "cut", "drop"].forEach((type) => display.addEventListener(type, (e) => e.preventDefault()));
+  pop.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { closePickers(); display.focus(); }
+  });
+});
+
+// Close when clicking outside. composedPath() is recorded when the click
+// starts, so it still works when the clicked button was redrawn (month arrows).
+document.addEventListener("click", (e) => {
+  const insidePicker = e.composedPath().some((el) => el.classList && el.classList.contains("picker"));
+  if (!insidePicker) closePickers();
+});
 
 phoneInput.addEventListener("input", () => {
   const digits = phoneInput.value.replace(/[\s-]/g, "");
@@ -164,8 +345,8 @@ const buildMessage = () => {
     `Mobile #: ${f.phone.value.trim()}`,
     `Pet Name: ${f.pet.value.trim()}`,
     `Breed: ${f.breed.value.trim()}`,
-    `Preffered Day: ${formatDay(f.date.value)}`,
-    `Preffered Time: ${formatTime(f.time.value)}`
+    `Preferred Day: ${formatDay(f.date.value)}`,
+    `Preferred Time: ${formatTime(f.time.value)}`
   ].join("\n");
 };
 
@@ -214,6 +395,7 @@ const copyAndReport = () => {
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
+  closePickers();
   if (!form.checkValidity()) {
     form.reportValidity();
     return;
@@ -240,23 +422,3 @@ document.getElementById("edit-booking").addEventListener("click", () => {
 });
 
 document.getElementById("year").textContent = new Date().getFullYear();
-
-// Hero quick nav
-const sectionSelect = document.getElementById("section-select");
-
-if (sectionSelect) sectionSelect.addEventListener("change", () => {
-  const sectionId = sectionSelect.value;
-
-  if (!sectionId) return;
-
-  const destination = document.getElementById(sectionId);
-
-  if (destination) {
-    destination.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
-  }
-
-  sectionSelect.value = "";
-});

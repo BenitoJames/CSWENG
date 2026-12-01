@@ -300,12 +300,12 @@
 
           <div class="service-gallery" aria-label="Regular Bath photo gallery">
             <figure class="gallery-photo">
-              <img src="images/gallery/bath-1.png" alt="Pawlish regular bath grooming result">
+              <img src="images/gallery/bath-1.jpg" loading="lazy" alt="Pawlish regular bath grooming result">
               <figcaption>Regular Bath</figcaption>
               <span class="gallery-placeholder">Add bath-1.jpg here</span>
             </figure>
             <figure class="gallery-photo">
-              <img src="images/gallery/bath-2.png" alt="A pet after a regular bath at Pawlish">
+              <img src="images/gallery/bath-2.jpg" loading="lazy" alt="A pet after a regular bath at Pawlish">
               <figcaption>Fresh &amp; fluffy</figcaption>
               <span class="gallery-placeholder">Add bath-2.jpg here</span>
             </figure>
@@ -364,12 +364,12 @@
 
           <div class="service-gallery" aria-label="Full Groom photo gallery">
             <figure class="gallery-photo">
-              <img src="images/gallery/full-1.png" alt="Pawlish full groom haircut result">
+              <img src="images/gallery/full-1.jpg" loading="lazy" alt="Pawlish full groom haircut result">
               <figcaption>Full Groom</figcaption>
               <span class="gallery-placeholder">Add full-1.jpg here</span>
             </figure>
             <figure class="gallery-photo">
-              <img src="images/gallery/full-2.png" alt="A pet after a full groom at Pawlish">
+              <img src="images/gallery/full-2.jpg" loading="lazy" alt="A pet after a full groom at Pawlish">
               <figcaption>Hand-finished cut</figcaption>
               <span class="gallery-placeholder">Add full-2.jpg here</span>
             </figure>
@@ -413,12 +413,12 @@
 
           <div class="service-gallery" aria-label="Cat Grooming photo gallery">
             <figure class="gallery-photo">
-              <img src="images/gallery/cat-1.png" alt="Pawlish cat grooming result">
+              <img src="images/gallery/cat-1.jpg" loading="lazy" alt="Pawlish cat grooming result">
               <figcaption>Cat Grooming</figcaption>
               <span class="gallery-placeholder">Add cat-1.jpg here</span>
             </figure>
             <figure class="gallery-photo">
-              <img src="images/gallery/cat-2.png" alt="A cat after grooming at Pawlish">
+              <img src="images/gallery/cat-2.jpg" loading="lazy" alt="A cat after grooming at Pawlish">
               <figcaption>Cat care</figcaption>
               <span class="gallery-placeholder">Add cat-2.jpg here</span>
             </figure>
@@ -481,12 +481,12 @@
   
           <div class="service-gallery" aria-label="Pawlish Groom photo gallery">
             <figure class="gallery-photo">
-              <img src="images/gallery/pawlish-1.png" alt="Pawlish premium grooming result">
+              <img src="images/gallery/pawlish-1.jpg" loading="lazy" alt="Pawlish premium grooming result">
               <figcaption>Pawlish Groom</figcaption>
               <span class="gallery-placeholder">Add pawlish-1.jpg here</span>
             </figure>
             <figure class="gallery-photo">
-              <img src="images/gallery/pawlish-2.png" alt="A pet after Pawlish premium grooming">
+              <img src="images/gallery/pawlish-2.jpg" loading="lazy" alt="A pet after Pawlish premium grooming">
               <figcaption>Premium finish</figcaption>
               <span class="gallery-placeholder">Add pawlish-2.jpg here</span>
             </figure>
@@ -570,8 +570,8 @@
           </div>
         </article>
 
-        <!-- TOOTHPASTE -->
-        <article class="product-card reveal">
+        <!-- TOOTHPASTE (alone in its row, so centered) -->
+        <article class="product-card product-card-solo reveal">
           <figure class="product-photo portrait-photo" data-product-photo>
             <img src="images/products/toothpaste.jpg" alt="Pet toothpaste in orange and cheese flavors" loading="lazy">
             <span class="product-placeholder">Add toothpaste.jpg to images/products</span>
@@ -720,13 +720,18 @@
                 <label for="breed">Breed</label>
                 <input id="breed" name="breed" type="text" placeholder="e.g. Shih Tzu, Persian" required>
               </div>
-              <div class="field">
-                <label for="date">Preferred day</label>
-                <input id="date" name="date" type="date" required>
+              <!-- Themed pickers: the visible box opens the picker, the hidden input holds the value that gets sent -->
+              <div class="field picker">
+                <label for="date-display">Preferred day</label>
+                <input id="date-display" class="picker-input picker-input-date" type="text" inputmode="none" autocomplete="off" placeholder="Choose a day" required aria-haspopup="dialog" aria-expanded="false" aria-controls="date-picker">
+                <input id="date" name="date" type="hidden">
+                <div class="picker-pop" id="date-picker" role="dialog" aria-label="Choose a day" hidden></div>
               </div>
-              <div class="field">
-                <label for="time">Preferred time</label>
-                <input id="time" name="time" type="time" min="09:00" max="18:00" required>
+              <div class="field picker">
+                <label for="time-display">Preferred time</label>
+                <input id="time-display" class="picker-input picker-input-time" type="text" inputmode="none" autocomplete="off" placeholder="Choose a time" required aria-haspopup="dialog" aria-expanded="false" aria-controls="time-picker">
+                <input id="time" name="time" type="hidden">
+                <div class="picker-pop picker-pop-time" id="time-picker" role="dialog" aria-label="Choose a time" hidden></div>
               </div>
             </div>
 
